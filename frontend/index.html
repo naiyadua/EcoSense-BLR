@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoSense BLR | Smart Waste Management</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f1f5f2;color:#24352b}
+header{background:#145c3b;color:white;padding:22px 35px}
+header h1{font-size:27px}
+header p{margin-top:7px;color:#d6eadc}
+nav{background:white;padding:12px 25px;display:flex;gap:10px;flex-wrap:wrap;box-shadow:0 2px 8px #00000012}
+nav button{border:0;background:#e8f2eb;color:#145c3b;padding:12px 18px;border-radius:7px;cursor:pointer;font-weight:bold}
+nav button.active,nav button:hover{background:#145c3b;color:white}
+main{max-width:1200px;margin:28px auto;padding:0 18px}
+.page{display:none}.page.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:20px 0}
+.card,.panel{background:white;padding:22px;border-radius:12px;box-shadow:0 2px 10px #0000000d;margin-bottom:18px}
+.card h3{color:#65776b;font-size:14px;margin-bottom:12px}
+.card h2{color:#145c3b;font-size:30px}
+button.action{background:#145c3b;color:white;border:0;padding:11px 18px;border-radius:7px;cursor:pointer;margin-top:12px}
+button.action:hover{background:#0d432a}
+button:disabled{opacity:.6;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{padding:13px 10px;text-align:left;border-bottom:1px solid #e5eee7}
+th{color:#65776b}
+.status{padding:6px 10px;border-radius:20px;font-size:12px;font-weight:bold}
+.Normal{background:#dcfce7;color:#166534}
+.Warning{background:#fef3c7;color:#92400e}
+.Critical{background:#fee2e2;color:#b91c1c}
+input,textarea,select{width:100%;padding:11px;border:1px solid #ccd8ce;border-radius:7px;margin:8px 0 15px}
+label{font-weight:bold;font-size:14px}
+.message{margin-top:12px;font-weight:bold}
+.error{color:#b91c1c}.success{color:#15803d}
+.muted{color:#718075;margin-top:8px}
+#binMap{height:400px;width:100%;margin-top:15px;border-radius:10px;z-index:1}
+.section-heading{margin-bottom:8px}
+.policy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:15px}
+.policy-box{background:#f1f7f2;border:1px solid #dce9df;border-radius:9px;padding:15px}
+.policy-box h4{color:#145c3b;margin-bottom:10px}
+.policy-box p{margin:6px 0}
+.forecast-bar{height:10px;background:#e5eee7;border-radius:10px;overflow:hidden;margin-top:7px}
+.forecast-fill{height:100%;background:#198754;border-radius:10px}
+.ai-result{background:#f1f7f2;padding:15px;border-radius:9px;margin-top:15px}
+footer{text-align:center;padding:22px;color:#718075}
+@media(max-width:600px){header{padding:18px}table{font-size:13px}th,td{padding:10px 5px}.panel{overflow-x:auto}}
+</style>
+</head>
+
+<body>
+<header>
+    <h1>♻ EcoSense BLR</h1>
+    <p>Intelligent Waste Segregation & Smart Collection System</p>
+</header>
+
+<nav>
+    <button class="active" onclick="showPage('monitoring',this)">Live Monitoring</button>
+    <button onclick="showPage('municipal',this)">Municipal Officer</button>
+    <button onclick="showPage('citizen',this)">Citizen</button>
+    <button onclick="showPage('driver',this)">Collection Driver</button>
+</nav>
+
+<main>
+
+<section id="monitoring" class="page active">
+    <h2 class="section-heading">Live Bin Monitoring</h2>
+    <p class="muted">Monitor simulated smart bin fill levels across Bengaluru.</p>
+
+    <div class="cards">
+        <div class="card"><h3>Total Smart Bins</h3><h2 id="totalBins">0</h2></div>
+        <div class="card"><h3>Normal Bins</h3><h2 id="normalBins">0</h2></div>
+        <div class="card"><h3>Warning Bins</h3><h2 id="warningBins">0</h2></div>
+        <div class="card"><h3>Critical Bins</h3><h2 id="criticalBins">0</h2></div>
+    </div>
+
+    <div class="panel">
+        <h3>Smart Bin Details</h3>
+        <button class="action" onclick="loadBins()">Refresh Data</button>
+        <p id="binMessage" class="message"></p>
+        <table>
+            <thead><tr><th>Bin ID</th><th>Area</th><th>Fill Level</th><th>Status</th></tr></thead>
+            <tbody id="binTable"></tbody>
+        </table>
+    </div>
+
+    <div class="panel">
+        <h3>Smart Bin Locations - Bengaluru</h3>
+        <p class="muted">Approximate simulated locations of smart bins.</p>
+        <div id="binMap"></div>
+    </div>
+
+    <div class="panel">
+        <h3>24-Hour Waste Fill Forecast</h3>
+        <p class="muted">Estimated future fill levels using simulation-based ML models.</p>
+        <button class="action" onclick="loadForecast()">Generate Forecast</button>
+        <p id="forecastMessage" class="message"></p>
+        <div id="forecastResults"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Collection Policy Comparison</h3>
+        <button class="action" onclick="loadPolicies()">Compare Policies</button>
+        <p id="policyMessage" class="message"></p>
+        <div id="policyResults" class="policy-grid"></div>
+    </div>
+</section>
+
+<section id="municipal" class="page">
+    <h2>Municipal Officer Dashboard</h2>
+    <p class="muted">Overview of smart bins and citizen complaints.</p>
+
+    <div class="cards">
+        <div class="card"><h3>Total Bins</h3><h2 id="mTotal">0</h2></div>
+        <div class="card"><h3>Normal</h3><h2 id="mNormal">0</h2></div>
+        <div class="card"><h3>Warning</h3><h2 id="mWarning">0</h2></div>
+        <div class="card"><h3>Critical</h3><h2 id="mCritical">0</h2></div>
+    </div>
+
+    <div class="panel">
+        <h3>Citizen Complaints</h3>
+        <button class="action" onclick="loadMunicipal()">Refresh Complaints</button>
+        <p id="municipalMessage" class="message"></p>
+        <table>
+            <thead><tr><th>Bin ID</th><th>Area</th><th>Description</th><th>Status</th></tr></thead>
+            <tbody id="reportTable"></tbody>
+        </table>
+    </div>
+</section>
+
+<section id="citizen" class="page">
+    <h2>Citizen Portal</h2>
+    <p class="muted">View available smart bins, classify waste and report overflowing bins.</p>
+
+    <div class="panel">
+        <h3>AI Waste Classification</h3>
+        <p class="muted">Upload a waste image to classify it using the trained TrashNet model.</p>
+
+        <form id="aiClassifyForm">
+            <label for="wasteImage">Select Waste Image</label>
+            <input type="file" id="wasteImage" accept="image/*" required>
+            <button class="action" type="submit" id="classifyButton">Classify Waste</button>
+        </form>
+
+        <p id="aiMessage" class="message"></p>
+
+        <div id="aiResult" class="ai-result" style="display:none">
+            <h3>Classification Result</h3>
+            <p><b>Category:</b> <span id="aiCategory"></span></p>
+            <p><b>Confidence:</b> <span id="aiConfidence"></span></p>
+            <p><b>Status:</b> <span id="aiStatus"></span></p>
+
+            <div id="sendWasteSection" style="display:none;margin-top:15px">
+                <hr style="border:0;border-top:1px solid #dce9df;margin:15px 0">
+                <h3>Send Waste to Smart Bin</h3>
+                <p class="muted">Select a smart bin and enter the estimated waste amount.</p>
+
+                <label for="wasteBinSelect">Select Smart Bin</label>
+                <select id="wasteBinSelect">
+                    <option value="">Select Smart Bin</option>
+                </select>
+
+                <label for="wasteAmount">Waste Amount (percentage)</label>
+                <input type="number" id="wasteAmount" min="1" max="100"
+                       placeholder="Enter amount, e.g. 5">
+
+                <button class="action" type="button" id="sendWasteButton"
+                        onclick="sendWasteToBin()">Send to Smart Bin</button>
+
+                <p id="sendWasteMessage" class="message"></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Available Smart Bins</h3>
+        <button class="action" onclick="loadCitizenBins()">Refresh Bins</button>
+        <table>
+            <thead><tr><th>Bin ID</th><th>Area</th><th>Fill Level</th><th>Status</th></tr></thead>
+            <tbody id="citizenBinTable"></tbody>
+        </table>
+    </div>
+
+    <div class="panel">
+        <h3>Report an Overflowing Bin</h3>
+        <form id="reportForm">
+            <label>Bin ID</label>
+            <select id="reportBin" required>
+                <option value="">Select Bin</option>
+            </select>
+
+            <label>Area</label>
+            <input id="reportArea" placeholder="Enter area" required>
+
+            <label>Description</label>
+            <textarea id="reportDescription" rows="3"
+                      placeholder="Describe the problem" required></textarea>
+
+            <button class="action" type="submit">Submit Complaint</button>
+        </form>
+        <p id="reportMessage" class="message"></p>
+    </div>
+</section>
+
+<section id="driver" class="page">
+    <h2>Collection Driver Dashboard</h2>
+    <p class="muted">View collection routes and update bin collection status.</p>
+
+    <div class="panel">
+        <h3>Optimised Collection Route</h3>
+        <label>Select Collection Policy</label>
+        <select id="driverPolicy">
+            <option value="Threshold">Threshold</option>
+            <option value="Fixed Daily">Fixed Daily</option>
+            <option value="Alternate Day">Alternate Day</option>
+            <option value="Forecast Based">Forecast Based</option>
+        </select>
+        <button class="action" onclick="loadDriverRoute()">Generate Route</button>
+        <p id="routeMessage" class="message"></p>
+        <div id="routeDetails"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Mark Bin as Collected</h3>
+        <label>Select Bin</label>
+        <select id="collectBin">
+            <option value="">Select Bin</option>
+        </select>
+        <button class="action" onclick="collectBin()">Mark as Collected</button>
+        <p id="collectMessage" class="message"></p>
+    </div>
+</section>
+
+</main>
+
+<footer>EcoSense BLR | Simulation-Based Smart Waste Management Prototype</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const API = "http://127.0.0.1:8000";
+
+let binMap = null;
+let binMarkers = [];
+let lastClassification = null;
+
+const areaCoordinates = {
+    "Koramangala": [12.9352, 77.6245],
+    "Indiranagar": [12.9784, 77.6408],
+    "Whitefield": [12.9698, 77.7500],
+    "Jayanagar": [12.9250, 77.5838],
+    "BTM Layout": [12.9166, 77.6101]
+};
+
+async function apiFetch(path, options = {}) {
+    const response = await fetch(API + path, options);
+
+    if (!response.ok) {
+        let detail = await response.text();
+        try {
+            const errorData = JSON.parse(detail);
+            detail = errorData.detail || detail;
+        } catch (e) {}
+        throw new Error(detail || "API request failed");
+    }
+
+    return response.json();
+}
+
+function statusHTML(status) {
+    const allowed = ["Normal", "Warning", "Critical"];
+    if (!allowed.includes(status)) status = "Normal";
+    return `<span class="status ${status}">${status}</span>`;
+}
+
+function showPage(pageId, button) {
+    document.querySelectorAll(".page").forEach(page => {
+        page.classList.remove("active");
+    });
+
+    document.getElementById(pageId).classList.add("active");
+
+    document.querySelectorAll("nav button").forEach(btn => {
+        btn.classList.remove("active");
+    });
+
+    button.classList.add("active");
+
+    if (pageId === "municipal") loadMunicipal();
+    if (pageId === "citizen") loadCitizenBins();
+
+    if (pageId === "driver") {
+        loadCitizenBins();
+        loadDriverRoute();
+    }
+
+    if (pageId === "monitoring") {
+        loadBins();
+        setTimeout(() => {
+            if (binMap) {
+                binMap.invalidateSize();
+                updateBinMap();
+            }
+        }, 200);
+    }
+}
+
+// LIVE BIN DATA
+async function loadBins() {
+    const message = document.getElementById("binMessage");
+
+    try {
+        const data = await apiFetch("/api/bins");
+        const bins = data.bins || [];
+
+        let normal = 0, warning = 0, critical = 0;
+        const table = document.getElementById("binTable");
+        table.innerHTML = "";
+
+        bins.forEach(bin => {
+            if (bin.status === "Normal") normal++;
+            if (bin.status === "Warning") warning++;
+            if (bin.status === "Critical") critical++;
+
+            table.innerHTML += `
+                <tr>
+                    <td>${bin.bin_id}</td>
+                    <td>${bin.area}</td>
+                    <td>${bin.fill_level}%</td>
+                    <td>${statusHTML(bin.status)}</td>
+                </tr>`;
+        });
+
+        document.getElementById("totalBins").textContent = bins.length;
+        document.getElementById("normalBins").textContent = normal;
+        document.getElementById("warningBins").textContent = warning;
+        document.getElementById("criticalBins").textContent = critical;
+
+        message.textContent = "Data updated successfully.";
+        message.className = "message success";
+        updateBinMap();
+
+    } catch (error) {
+        message.textContent = "Unable to load bin data: " + error.message;
+        message.className = "message error";
+    }
+}
+
+// MUNICIPAL DASHBOARD
+async function loadMunicipal() {
+    const message = document.getElementById("municipalMessage");
+
+    try {
+        const data = await apiFetch("/api/municipal/summary");
+
+        document.getElementById("mTotal").textContent = data.total_bins;
+        document.getElementById("mNormal").textContent = data.normal_bins;
+        document.getElementById("mWarning").textContent = data.warning_bins;
+        document.getElementById("mCritical").textContent = data.critical_bins;
+
+        const table = document.getElementById("reportTable");
+        table.innerHTML = "";
+
+        (data.reports || []).forEach(report => {
+            const row = document.createElement("tr");
+
+            [report.bin_id, report.area, report.description, report.status]
+                .forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                });
+
+            table.appendChild(row);
+        });
+
+        if (!data.reports || data.reports.length === 0) {
+            table.innerHTML =
+                "<tr><td colspan='4'>No citizen complaints yet.</td></tr>";
+        }
+
+        message.textContent = "Municipal data loaded.";
+        message.className = "message success";
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "message error";
+    }
+}
+
+// AI WASTE CLASSIFICATION
+document.getElementById("aiClassifyForm").addEventListener(
+    "submit",
+    async function(event) {
+        event.preventDefault();
+
+        const fileInput = document.getElementById("wasteImage");
+        const message = document.getElementById("aiMessage");
+        const result = document.getElementById("aiResult");
+        const button = document.getElementById("classifyButton");
+
+        if (!fileInput.files.length) {
+            message.textContent = "Please select an image.";
+            message.className = "message error";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+
+        button.disabled = true;
+        button.textContent = "Classifying...";
+        message.textContent = "AI is analysing the image...";
+        message.className = "message";
+        result.style.display = "none";
+        lastClassification = null;
+
+        try {
+            const data = await apiFetch("/api/ai/classify", {
+                method: "POST",
+                body: formData
+            });
+
+            lastClassification = data;
+
+            document.getElementById("aiCategory").textContent = data.category;
+            document.getElementById("aiConfidence").textContent =
+                data.confidence + "%";
+            document.getElementById("aiStatus").textContent = data.status;
+
+            result.style.display = "block";
+
+            const sendSection = document.getElementById("sendWasteSection");
+            const sendMessage = document.getElementById("sendWasteMessage");
+
+            if (Number(data.confidence) >= 60) {
+                sendSection.style.display = "block";
+                sendMessage.textContent = "";
+                await loadCitizenBins();
+            } else {
+                sendSection.style.display = "none";
+                message.textContent =
+                    "Classification confidence is below 60%. Manual checking required.";
+                message.className = "message error";
+                return;
+            }
+
+            message.textContent = "Image classified successfully.";
+            message.className = "message success";
+
+        } catch (error) {
+            message.textContent = "Classification failed: " + error.message;
+            message.className = "message error";
+
+        } finally {
+            button.disabled = false;
+            button.textContent = "Classify Waste";
+        }
+    }
+);
+
+// LOAD CITIZEN BINS AND DROPDOWNS
+async function loadCitizenBins() {
+    try {
+        const data = await apiFetch("/api/citizen/bins");
+        const bins = data.available_bins || [];
+
+        const table = document.getElementById("citizenBinTable");
+        const reportSelect = document.getElementById("reportBin");
+        const collectSelect = document.getElementById("collectBin");
+        const wasteSelect = document.getElementById("wasteBinSelect");
+
+        table.innerHTML = "";
+
+        reportSelect.innerHTML = '<option value="">Select Bin</option>';
+        collectSelect.innerHTML = '<option value="">Select Bin</option>';
+        wasteSelect.innerHTML = '<option value="">Select Smart Bin</option>';
+
+        bins.forEach(bin => {
+            table.innerHTML += `
+                <tr>
+                    <td>${bin.bin_id}</td>
+                    <td>${bin.area}</td>
+                    <td>${bin.fill_level}%</td>
+                    <td>${statusHTML(bin.status)}</td>
+                </tr>`;
+
+            const optionText = `${bin.bin_id} - ${bin.area}`;
+
+            reportSelect.add(new Option(optionText, bin.bin_id));
+            collectSelect.add(new Option(optionText, bin.bin_id));
+            wasteSelect.add(new Option(optionText, bin.bin_id));
+        });
+
+    } catch (error) {
+        document.getElementById("reportMessage").textContent = error.message;
+    }
+}
+
+// SEND CLASSIFIED WASTE TO SMART BIN
+async function sendWasteToBin() {
+    const binId = document.getElementById("wasteBinSelect").value;
+    const amountInput = document.getElementById("wasteAmount");
+    const message = document.getElementById("sendWasteMessage");
+    const button = document.getElementById("sendWasteButton");
+
+    const amount = Number(amountInput.value);
+
+    if (!lastClassification || Number(lastClassification.confidence) < 60) {
+        message.textContent = "Please classify an image with at least 60% confidence first.";
+        message.className = "message error";
+        return;
+    }
+
+    if (!binId) {
+        message.textContent = "Please select a Smart Bin.";
+        message.className = "message error";
+        return;
+    }
+
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100) {
+        message.textContent = "Enter a whole number between 1 and 100.";
+        message.className = "message error";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Sending...";
+
+    try {
+        const data = await apiFetch(
+            "/api/bins/" + encodeURIComponent(binId) + "/drop",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ amount: amount })
+            }
+        );
+
+        message.textContent =
+            data.message + " Updated fill level: " +
+            data.updated_bin.fill_level + "%";
+
+        message.className = "message success";
+
+        amountInput.value = "";
+
+        // Refresh all relevant dashboard data
+        await loadCitizenBins();
+        await loadBins();
+        await loadMunicipal();
+
+    } catch (error) {
+        message.textContent = "Unable to send waste: " + error.message;
+        message.className = "message error";
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Send to Smart Bin";
+    }
+}
+
+// CITIZEN COMPLAINT FORM
+document.getElementById("reportForm").addEventListener(
+    "submit",
+    async function(event) {
+        event.preventDefault();
+
+        const report = {
+            bin_id: document.getElementById("reportBin").value,
+            area: document.getElementById("reportArea").value.trim(),
+            description: document.getElementById("reportDescription").value.trim()
+        };
+
+        const message = document.getElementById("reportMessage");
+
+        try {
+            const data = await apiFetch("/api/citizen/report", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(report)
+            });
+
+            message.textContent = data.message;
+            message.className = "message success";
+
+            this.reset();
+            await loadMunicipal();
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.className = "message error";
+        }
+    }
+);
+
+// DRIVER ROUTE
+async function loadDriverRoute() {
+    const policy = document.getElementById("driverPolicy").value;
+    const message = document.getElementById("routeMessage");
+    const details = document.getElementById("routeDetails");
+
+    message.textContent = "Generating route...";
+    message.className = "message";
+    details.innerHTML = "";
+
+    try {
+        const data = await apiFetch(
+            "/api/routes?policy=" + encodeURIComponent(policy)
+        );
+
+        message.textContent = data.message || "Route generated.";
+        message.className = "message success";
+
+        let html = `
+            <div class="cards">
+                <div class="card">
+                    <h3>Total Distance</h3>
+                    <h2>${data.total_distance_km || 0}</h2>
+                    <p>km</p>
+                </div>
+                <div class="card">
+                    <h3>Number of Trucks</h3>
+                    <h2>${data.truck_count || 0}</h2>
+                </div>
+            </div>`;
+
+        if (!data.routes || data.routes.length === 0) {
+            html += "<p>No collection routes available for this policy.</p>";
+        }
+
+        (data.routes || []).forEach(route => {
+            html += `
+                <div class="card">
+                    <h3>Truck ${route.truck}</h3>
+                    <p><b>Route:</b> ${(route.route || []).join(" → ")}</p>
+                    <p><b>Distance:</b> ${route.distance_km} km</p>
+                    <p><b>Load:</b> ${route.load_litres} litres</p>
+                </div>`;
+        });
+
+        details.innerHTML = html;
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "message error";
+    }
+}
+
+// MARK BIN AS COLLECTED
+async function collectBin() {
+    const binId = document.getElementById("collectBin").value;
+    const message = document.getElementById("collectMessage");
+
+    if (!binId) {
+        message.textContent = "Select a bin first.";
+        message.className = "message error";
+        return;
+    }
+
+    try {
+        const data = await apiFetch(
+            "/api/driver/collect/" + encodeURIComponent(binId),
+            { method: "POST" }
+        );
+
+        message.textContent = data.message;
+        message.className = "message success";
+
+        await loadBins();
+        await loadCitizenBins();
+        await loadMunicipal();
+        await loadDriverRoute();
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "message error";
+    }
+}
+
+// 24-HOUR FORECAST
+async function loadForecast() {
+    const message = document.getElementById("forecastMessage");
+    const results = document.getElementById("forecastResults");
+
+    message.textContent = "Generating forecast...";
+    results.innerHTML = "";
+
+    try {
+        const data = await apiFetch("/api/forecast");
+
+        message.textContent = "24-hour forecast generated successfully.";
+        message.className = "message success";
+
+        (data.forecasts || []).forEach(item => {
+            const predictions = item.forecast_24h || {};
+            let predictionHTML = "";
+
+            Object.entries(predictions).forEach(([model, value]) => {
+                predictionHTML += `
+                    <p><b>${model}:</b> ${value}%</p>
+                    <div class="forecast-bar">
+                        <div class="forecast-fill"
+                             style="width:${Math.max(0, Math.min(100, value))}%">
+                        </div>
+                    </div>`;
+            });
+
+            results.innerHTML += `
+                <div class="card">
+                    <h3>${item.bin_id} - ${item.area}</h3>
+                    <p><b>Current Fill:</b> ${item.current_fill}%</p>
+                    <h4 style="margin-top:12px;">Predicted Fill Levels</h4>
+                    ${predictionHTML}
+                </div>`;
+        });
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "message error";
+    }
+}
+
+// COLLECTION POLICY COMPARISON
+async function loadPolicies() {
+    const message = document.getElementById("policyMessage");
+    const results = document.getElementById("policyResults");
+
+    message.textContent = "Comparing collection policies...";
+    results.innerHTML = "";
+
+    try {
+        const data = await apiFetch("/api/policies");
+
+        message.textContent = "Collection policy comparison completed.";
+        message.className = "message success";
+
+        Object.entries(data.policies || {}).forEach(([policy, details]) => {
+            results.innerHTML += `
+                <div class="policy-box">
+                    <h4>${policy}</h4>
+                    <p><b>Selected Bins:</b> ${details.selected_count}</p>
+                    <p><b>Bin IDs:</b>
+                        ${(details.selected_bins || []).join(", ") || "None"}
+                    </p>
+                </div>`;
+        });
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "message error";
+    }
+}
+
+// INITIALIZE MAP
+function initializeBinMap() {
+    const mapElement = document.getElementById("binMap");
+
+    if (!mapElement || typeof L === "undefined") {
+        console.error("Map or Leaflet library is unavailable.");
+        return;
+    }
+
+    binMap = L.map("binMap").setView([12.9716, 77.5946], 11);
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(binMap);
+
+    updateBinMap();
+}
+
+// UPDATE MAP MARKERS
+async function updateBinMap() {
+    if (!binMap) return;
+
+    try {
+        const data = await apiFetch("/api/bins");
+        const bins = data.bins || [];
+
+        binMarkers.forEach(marker => binMap.removeLayer(marker));
+        binMarkers = [];
+
+        bins.forEach(bin => {
+            const position = areaCoordinates[bin.area];
+            if (!position) return;
+
+            let markerColor = "green";
+            if (bin.status === "Warning") markerColor = "orange";
+            if (bin.status === "Critical") markerColor = "red";
+
+            const marker = L.circleMarker(position, {
+                radius: 10,
+                color: markerColor,
+                fillColor: markerColor,
+                fillOpacity: 0.8
+            }).addTo(binMap);
+
+            marker.bindPopup(`
+                <b>${bin.bin_id}</b><br>
+                Area: ${bin.area}<br>
+                Fill Level: ${bin.fill_level}%<br>
+                Status: ${bin.status}
+            `);
+
+            binMarkers.push(marker);
+        });
+
+    } catch (error) {
+        console.error("Map update failed:", error);
+    }
+}
+
+// INITIAL PAGE LOAD
+initializeBinMap();
+loadBins();
+loadCitizenBins();
+
+// AUTOMATIC BIN DATA REFRESH
+setInterval(() => {
+    loadBins();
+}, 10000);
+
+</script>
+</body>
+</html>

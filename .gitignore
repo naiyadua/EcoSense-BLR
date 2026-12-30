@@ -1,0 +1,21 @@
+# Virtual environment
+ai_venv/
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Secret files
+.env
+.env.*
+
+# Editor files
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+# Training dataset
+ai_model/dataset/
