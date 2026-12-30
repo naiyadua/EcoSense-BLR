@@ -4,3 +4,6 @@ numpy
 scikit-learn
 ortools
 pydantic
+tensorflow==2.22.1
+pillow
+python-multipart
