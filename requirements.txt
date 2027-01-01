@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]
-numpy
+numpy==2.5.5
 scikit-learn
 ortools
 pydantic
