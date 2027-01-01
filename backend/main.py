@@ -1,4 +1,9 @@
 # EcoSense BLR - Main FastAPI Application
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from fastapi import UploadFile, File, HTTPException
 from backend.ai_classifier import classify_waste
 from fastapi import FastAPI, HTTPException, Query
@@ -65,10 +70,8 @@ VALID_POLICIES = [
 
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to EcoSense BLR",
-        "status": "Backend is running successfully"
-    }
+    frontend_file = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+    return FileResponse(frontend_file)
 
 
 @app.get("/health")
@@ -326,3 +329,22 @@ async def ai_classify_image(file: UploadFile = File(...)):
             status_code=400,
             detail="Invalid image file."
         )
+
+    # --------------------------------------------------
+# FRONTEND
+# --------------------------------------------------
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/",
+    StaticFiles(directory=FRONTEND_DIR, html=True),
+    name="frontend"
+)
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="frontend"
+)
